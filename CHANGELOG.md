@@ -6,6 +6,8 @@ All notable changes to this fork are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-11-29
+
 ### Added
 
 - `g_id_view 2` turns player identification off by default while letting
