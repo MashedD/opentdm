@@ -6,6 +6,12 @@ All notable changes to this fork are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `g_id_view 2` turns player identification off by default while letting
+  players turn it on for themselves with `id`. 0 still turns it off for
+  everyone and 1 (the default) keeps it on.
+
 ## [1.2.0] - 2026-11-28
 
 ### Added

@@ -22,6 +22,7 @@ void TDM_Commands_f(edict_t *ent);
 void TDM_Forceteam_f(edict_t *ent);
 void TDM_Ghost_f(edict_t *ent);
 void TDM_Id_f(edict_t *ent);
+qboolean TDM_IdViewEnabled(edict_t *ent);
 void TDM_Ignore_f(edict_t *ent, int level);
 void TDM_Invite_f(edict_t *ent);
 void TDM_Kick_f(edict_t *ent);
