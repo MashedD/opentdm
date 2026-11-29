@@ -291,8 +291,8 @@ void G_SetStats(edict_t *ent) {
 
     cells = 0;
     ent->client->ps.stats[STAT_ID_VIEW_INDEX] = 0;
-    // g_id_view 0 turns player identification off for everyone (tournament rules)
-    if (g_id_view->value && !ent->client->pers.disable_id_view) {
+    // g_id_view: 0 off for everyone, 1 on, 2 off until the player types 'id'
+    if (TDM_IdViewEnabled(ent)) {
         if (TDM_GetPlayerIdView(ent)) {
             ent->client->ps.stats[STAT_ID_VIEW_INDEX] = CS_TDM_ID_VIEW;
         }

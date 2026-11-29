@@ -1436,7 +1436,7 @@ typedef struct {
     joinstate_t    joinstate;
     const gitem_t  *last_weapon;
     qboolean       shown_motd;
-    qboolean       disable_id_view;
+    qboolean       id_view_toggled;    // player used 'id' to flip the server default (g_id_view)
     qboolean       specinvite[MAX_TEAMS];
     unsigned       mute_frame;      // mute player while game framenum < this
     qboolean       mvdclient;

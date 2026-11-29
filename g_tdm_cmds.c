@@ -2099,10 +2099,23 @@ void TDM_Id_f(edict_t *ent) {
         gi.cprintf(ent, PRINT_HIGH, "Player identification is disabled on this server.\n");
         return;
     }
-    ent->client->pers.disable_id_view = !ent->client->pers.disable_id_view;
+    ent->client->pers.id_view_toggled = !ent->client->pers.id_view_toggled;
     gi.cprintf(ent, PRINT_HIGH,
             "Player identification display is now %sabled.\n",
-            ent->client->pers.disable_id_view ? "dis" : "en");
+            TDM_IdViewEnabled(ent) ? "en" : "dis");
+}
+
+/**
+ * Whether this client sees player identification: g_id_view 0 is off for
+ * everyone, 1 is on and 2 is off until the player turns it on with 'id'.
+ */
+qboolean TDM_IdViewEnabled(edict_t *ent) {
+    int mode = (int) g_id_view->value;
+
+    if (mode <= 0) {
+        return false;
+    }
+    return (mode == 2) == ent->client->pers.id_view_toggled;
 }
 
 /**
