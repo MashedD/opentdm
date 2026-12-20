@@ -447,6 +447,7 @@ void T_RadiusDamage(edict_t *inflictor, edict_t *attacker, float damage,
     vec3_t v;
     vec3_t dir;
 
+    UL_BeginSplash(inflictor);
     while ((ent = findradius(ent, inflictor->s.origin, radius)) != NULL) {
         if (ent == ignore) {
             continue;
@@ -465,10 +466,12 @@ void T_RadiusDamage(edict_t *inflictor, edict_t *attacker, float damage,
         if (points > 0) {
             if (CanDamage(ent, inflictor)) {
                 VectorSubtract(ent->s.origin, inflictor->s.origin, dir);
+                UL_LeaveSplash(ent);
                 T_Damage(ent, inflictor, attacker, dir, inflictor->s.origin,
                         vec3_origin, (int) points, (int) points, DAMAGE_RADIUS,
                         mod);
             }
         }
     }
+    UL_EndSplash();
 }

@@ -14,6 +14,9 @@ void TDM_CreateConfiglist (void);
 void TDM_VoteMenuApply (edict_t *ent);
 void TDM_UpdateVoteConfigString (void);
 void TDM_ApplyVote (void);
+lagcomp_mode_t TDM_CurrentLagComp(void);
+int TDM_LagCompLead(lagcomp_mode_t mode);
+const char *TDM_LagCompName(lagcomp_mode_t mode);
 void TDM_SwapPlayers(edict_t *id1, edict_t *id2);
 qboolean TDM_VoteSwapPlayers(edict_t *ent);
 
@@ -46,6 +49,7 @@ void VoteMenuBugs (edict_t *ent);
 #define VOTE_MENU_KICK      0x80
 #define VOTE_MENU_CHAT      0x100
 #define VOTE_MENU_BUGS      0x200
+#define VOTE_MENU_LAGCOMP   0x400
 
 #define VOTE_MENU_ALL       0xFFFFFFFFU
 
@@ -112,6 +116,7 @@ extern char     **tdm_configlist;
 #define VOTE_WEAPONS            0x8
 #define VOTE_POWERUPS           0x10
 #define VOTE_GAMEMODE           0x20
+#define VOTE_LAGCOMP            0x40
 #define VOTE_TELEMODE           0x80
 #define VOTE_TIEMODE            0x100
 #define VOTE_SWITCHMODE         0x200

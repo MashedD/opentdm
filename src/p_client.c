@@ -1073,6 +1073,7 @@ void PutClientInServer(edict_t *ent) {
     SelectSpawnPoint(ent, spawn_origin, spawn_angles);
     index = ent - g_edicts - 1;
     client = ent->client;
+    UL_NewLife(ent);
 
     // clear everything but the persistent data
     saved = client->pers;
@@ -1597,6 +1598,7 @@ qboolean ClientConnect(edict_t *ent, char *ui) {
 
     // ClientUserinfoChanged never sees the ip when it's in the extra userinfo
     ent->client->pers.address = ip;
+    UL_NewClient(ent);
 
     value = Info_ValueForKey(userinfo, "name");
 
@@ -1765,6 +1767,7 @@ void ClientThink(edict_t *ent, usercmd_t *ucmd) {
 
     level.current_entity = ent;
     client = ent->client;
+    UL_Command(ent, ucmd);
 
     //no movement during map or match intermission
     if (tdm_match_status == MM_SCOREBOARD
@@ -1892,6 +1895,7 @@ void ClientThink(edict_t *ent, usercmd_t *ucmd) {
         if (ent->movetype != MOVETYPE_NOCLIP) {
             G_TouchProjectiles(ent, start_origin);
         }
+        UL_RecordMove(ent);
     }
 
     if (client->oldbuttons != client->buttons) {

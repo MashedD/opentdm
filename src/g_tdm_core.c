@@ -49,6 +49,8 @@ cvarsave_t preserved_vars[] =
     {"g_match_time", NULL},
     {"g_itemflags", NULL},
     {"g_powerupflags", NULL},
+    {"g_unlagged", NULL},
+    {"g_unlagged_lead", NULL},
     {"g_gamemode", NULL},
     {"g_tie_mode", NULL},
     {"g_teleporter_nofreeze", NULL},
@@ -164,6 +166,7 @@ void TDM_SetFrameTime(void) {
     }
 
     FRAMETIME = 1.0f / SERVER_FPS;
+    UL_SetFrameTime();
 }
 
 /**
@@ -930,6 +933,19 @@ char* TDM_ScoreBoardString(edict_t *ent) {
                     "xv 8 yv %d string \"..and %d more\" ",
                     offset + 56 + (last[secondteam - 1] + 1) * 8,
                     total[secondteam - 1] - last[secondteam - 1] - 1);
+        }
+    }
+
+    // Saved scores use this row for the map. Give player rows priority
+    // when the layout is close to the client limit.
+    if (ent && UL_Active()) {
+        char label[37];
+
+        UL_ScoreboardLabel(label, sizeof(label));
+        snprintf(entry, sizeof(entry), "xv %d yv 24 string2 \"%s\" ",
+                TDM_ScoreBoardCenterX(label), label);
+        if (strlen(string) + strlen(entry) < maxsize) {
+            strcat(string, entry);
         }
     }
 

@@ -380,6 +380,8 @@ void InitGame(void) {
             TAG_GAME);
     globals.num_edicts = game.maxclients + 1;
 
+    UL_Init();
+
     // game/server feature support - export what we support and read what the server supports
 
     // ensure it has NOSET if it didn't exist

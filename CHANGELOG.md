@@ -19,6 +19,15 @@ All notable changes to this fork are documented here. The format follows
   the oldest glibc that can load it.
 - Match stats include each player's ping, and statsrv supports several named
   tokens.
+- Lag compensation for hitscan weapons, off by default. `g_unlagged 1` turns it
+  on, and players can vote with `vote lagcomp`. It needs a Q2PRO server with the
+  `Q2C_RECONCILE_V1` extension and `sv_fps 10`; with q2admin in between, also a
+  q2admin that passes on `GetGameAPIEx`. Otherwise the game plays as before.
+  See "Lag compensation" in the README for the settings. From
+  [q2server-experimental](https://github.com/dropslugs-com/q2server-experimental)
+  0.1.0, without its match recorder.
+- `lagstats` shows players the active rule, how steady their connection is and
+  how to aim. `sv version` shows the version and the rule in the server console.
 
 ## [1.3.0] - 2026-11-29
 

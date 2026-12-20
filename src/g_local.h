@@ -735,6 +735,7 @@ extern cvar_t *g_match_time;
 extern cvar_t *g_match_countdown;
 extern cvar_t *g_vote_time;
 extern cvar_t *g_vote_mask;
+extern const cvar_t *g_unlagged;  // available for votes only with the matching engine
 extern cvar_t *g_vote_attention;
 extern cvar_t *g_vote_attention_sound;
 extern cvar_t *g_ready_attention;
@@ -1195,6 +1196,15 @@ typedef enum {
     VOTE_SUCCESS,
 } vote_success_t;
 
+typedef enum {
+    LAGCOMP_OFF,
+    LAGCOMP_FULL,
+    LAGCOMP_0MS,
+    LAGCOMP_10MS,
+    LAGCOMP_20MS,
+    LAGCOMP_CUSTOM  // An existing operator setting outside the voting choices.
+} lagcomp_mode_t;
+
 /**
  *
  */
@@ -1216,6 +1226,7 @@ typedef struct vote_s {
     int             gamemode;
     int             newchatmode;
     int             bugs;
+    lagcomp_mode_t  lagcomp;
     unsigned        overtimemins;
     char            configname[MAX_QPATH];
     char            *vote_string;
@@ -1237,6 +1248,7 @@ typedef struct vote_menu_s {
     unsigned        timelimit;
     unsigned        bfg;
     unsigned        powerups;
+    lagcomp_mode_t  lagcomp, initial_lagcomp;
     unsigned        gamemode;
     unsigned        chat;
     unsigned        bugs;
@@ -1253,6 +1265,7 @@ typedef struct vote_menu_s {
     char            string_overtime[32];
     char            string_powerups[32];
     char            string_bfg[32];
+    char            string_lagcomp[32];
     char            string_kick[32];
     char            string_chat[32];
     char            string_bugs[32];
@@ -1761,6 +1774,11 @@ struct edict_s {
 
     // hack for proper s.old_origin updates
     vec3_t      old_origin;
+
+    // lag compensated projectiles, see UL_Launch
+    qboolean    launched;
+    float       impact;             // ms from the last recorded tick to what it met
+    int         impact_frame;       // and the only frame that can use it
 };
 
 // R1Q2 and Q2PRO specific
@@ -1776,3 +1794,5 @@ struct edict_s {
 #define GMF_IPV6_ADDRESS_AWARE      BIT(13)     // game supports IPv6 addresses
 #define GMF_ALLOW_INDEX_OVERFLOW    BIT(14)     // game wants PF_FindIndex() to return 0 on overflow
 #define GMF_PROTOCOL_EXTENSIONS     BIT(15)     // game supports protocol extensions
+
+#include "g_unlagged.h"

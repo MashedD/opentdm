@@ -42,6 +42,10 @@ jobs:
         run: ./build.sh linux
         env:
           CC: ${{ matrix.cc }}
+      - name: Test
+        run: make test
+        env:
+          CC: ${{ matrix.cc }}
       - name: Build without libcurl
         run: make -j"$(nproc)" USE_CURL=0 TARGET=game-nocurl.so
         env:

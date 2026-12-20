@@ -104,7 +104,7 @@ static void fire_lead(edict_t *self, vec3_t start, vec3_t aimdir, int damage,
     qboolean water = false;
     int content_mask = MASK_SHOT | MASK_WATER;
 
-    tr = gi.trace(self->s.origin, NULL, NULL, start, self, MASK_SHOT);
+    tr = UL_Trace(self->s.origin, start, self, MASK_SHOT);
     if (!(tr.fraction < 1.0f)) {
         vectoangles(aimdir, dir);
         AngleVectors(dir, forward, right, up);
@@ -121,7 +121,7 @@ static void fire_lead(edict_t *self, vec3_t start, vec3_t aimdir, int damage,
             content_mask &= ~MASK_WATER;
         }
 
-        tr = gi.trace(start, NULL, NULL, end, self, content_mask);
+        tr = UL_Trace(start, end, self, content_mask);
 
         // see if we hit water
         if (tr.contents & MASK_WATER) {
@@ -167,7 +167,7 @@ static void fire_lead(edict_t *self, vec3_t start, vec3_t aimdir, int damage,
             }
 
             // re-trace ignoring water this time
-            tr = gi.trace(water_start, NULL, NULL, end, self, MASK_SHOT);
+            tr = UL_Trace(water_start, end, self, MASK_SHOT);
         }
     }
 
@@ -220,8 +220,10 @@ static void fire_lead(edict_t *self, vec3_t start, vec3_t aimdir, int damage,
 void fire_bullet(edict_t *self, vec3_t start, vec3_t aimdir, int damage,
         int kick, int hspread, int vspread, int mod) {
     TDM_BeginDamage();
+    UL_BeginShot(self, mod);
     fire_lead(self, start, aimdir, damage, kick, TE_GUNSHOT, hspread, vspread,
             mod);
+    UL_EndShot();
     TDM_EndDamage();
 }
 
@@ -232,10 +234,12 @@ void fire_shotgun(edict_t *self, vec3_t start, vec3_t aimdir, int damage,
         int kick, int hspread, int vspread, int count, int mod) {
     int i;
 
+    UL_BeginShot(self, mod);
     for (i = 0; i < count; i++) {
         fire_lead(self, start, aimdir, damage, kick, TE_SHOTGUN, hspread,
                 vspread, mod);
     }
+    UL_EndShot();
 }
 
 /**
@@ -339,6 +343,7 @@ void fire_blaster(edict_t *self, vec3_t start, vec3_t dir, int damage,
         VectorMA(bolt->s.origin, -10, dir, bolt->s.origin);
         bolt->touch(bolt, tr.ent, NULL, NULL);
     }
+    UL_Launch(bolt, true);
 }
 
 /**
@@ -356,11 +361,13 @@ static void Grenade_Explode(edict_t *ent) {
         vec3_t v;
         vec3_t dir;
 
+        UL_BeginSplash(ent);
         VectorAdd(ent->enemy->mins, ent->enemy->maxs, v);
         VectorMA(ent->enemy->s.origin, 0.5f, v, v);
         VectorSubtract(ent->s.origin, v, v);
         points = ent->dmg - 0.5f * VectorLength(v);
         VectorSubtract(ent->enemy->s.origin, ent->s.origin, dir);
+        UL_EndSplash();
         if (ent->spawnflags & 1) {
             mod = MOD_HANDGRENADE;
         } else {
@@ -474,6 +481,7 @@ void fire_grenade(edict_t *self, vec3_t start, vec3_t aimdir, int damage,
     grenade->enttype = ENT_GRENADE;
     gi.linkentity(grenade);
     CheckSolidExplode(grenade);
+    UL_Launch(grenade, true);
 }
 
 /**
@@ -526,6 +534,7 @@ void fire_grenade2(edict_t *self, vec3_t start, vec3_t aimdir, int damage,
                 ATTN_NORM, 0);
         gi.linkentity(grenade);
         CheckSolidExplode(grenade);
+        UL_Launch(grenade, false);
     }
 }
 
@@ -603,6 +612,7 @@ void fire_rocket(edict_t *self, vec3_t start, vec3_t dir, int damage, int speed,
     rocket->classname = "rocket";
     gi.linkentity(rocket);
     CheckSolidExplode(rocket);
+    UL_Launch(rocket, true);
 }
 
 /**
@@ -623,8 +633,9 @@ void fire_rail(edict_t *self, vec3_t start, vec3_t aimdir, int damage, int kick)
     ignore = self;
     water = false;
     mask = MASK_SHOT | CONTENTS_SLIME | CONTENTS_LAVA;
+    UL_BeginShot(self, MOD_RAILGUN);
     while (ignore) {
-        tr = gi.trace(from, NULL, NULL, end, ignore, mask);
+        tr = UL_Trace(from, end, ignore, mask);
 
         if (tr.contents & (CONTENTS_SLIME | CONTENTS_LAVA)) {
             mask &= ~(CONTENTS_SLIME | CONTENTS_LAVA);
@@ -633,6 +644,7 @@ void fire_rail(edict_t *self, vec3_t start, vec3_t aimdir, int damage, int kick)
             if ((tr.ent->svflags & (SVF_MONSTER | SVF_DEADMONSTER))
                     || (tr.ent->client)) {
                 ignore = tr.ent;
+                UL_Pierce(tr.ent);
             } else {
                 ignore = NULL;
             }
@@ -645,6 +657,7 @@ void fire_rail(edict_t *self, vec3_t start, vec3_t aimdir, int damage, int kick)
 
         VectorCopy(tr.endpos, from);
     }
+    UL_EndShot();
 
     // send gun puff / flash
     gi.WriteByte(SVC_TEMP_ENTITY);
@@ -879,4 +892,5 @@ void fire_bfg(edict_t *self, vec3_t start, vec3_t dir, int damage, int speed,
     gi.linkentity(bfg);
 
     CheckSolidExplode(bfg);
+    UL_Launch(bfg, false);
 }

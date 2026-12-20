@@ -75,6 +75,41 @@ tdm_download_t  tdm_vote_download;
 
 void EndDMLevel (void);
 
+// Zero ping keeps the interpolation tick. Full takes it back as well.
+static const struct {
+    const char *name, *token;
+    int lead;
+} lagcomp_modes[] = {
+    [LAGCOMP_OFF]    = {"Off",    "off",  -1},
+    [LAGCOMP_FULL]   = {"Full",   "full",  0},
+    [LAGCOMP_0MS]    = {"0 ms",   "0ms",   UL_TICK},
+    [LAGCOMP_10MS]   = {"10 ms",  "10ms",  UL_TICK + 10},
+    [LAGCOMP_20MS]   = {"20 ms",  "20ms",  UL_TICK + 20},
+    [LAGCOMP_CUSTOM] = {"Custom", NULL,   -1}
+};
+
+const char *TDM_LagCompName(lagcomp_mode_t mode) {
+    return lagcomp_modes[mode].name;
+}
+
+int TDM_LagCompLead(lagcomp_mode_t mode) {
+    return lagcomp_modes[mode].lead;
+}
+
+static lagcomp_mode_t lagcomp_lead(void) {
+    float lead = gi.cvar("g_unlagged_lead", NULL, 0)->value;
+    for (int i = LAGCOMP_FULL; i < LAGCOMP_CUSTOM; i++) {
+        if (lead == lagcomp_modes[i].lead) {
+            return i;
+        }
+    }
+    return LAGCOMP_CUSTOM;
+}
+
+lagcomp_mode_t TDM_CurrentLagComp(void) {
+    return g_unlagged && g_unlagged->value ? lagcomp_lead() : LAGCOMP_OFF;
+}
+
 /*
  * Apply a vote
  */
@@ -87,7 +122,7 @@ void TDM_ApplyVote(void) {
             VOTE_TIMELIMIT | VOTE_WEAPONS | VOTE_POWERUPS | VOTE_GAMEMODE
                     | VOTE_TELEMODE | VOTE_TIEMODE |
                     VOTE_SWITCHMODE | VOTE_OVERTIME | VOTE_CONFIG
-                    | VOTE_WEBCONFIG | VOTE_CHAT | VOTE_BUGS |
+                    | VOTE_WEBCONFIG | VOTE_CHAT | VOTE_BUGS | VOTE_LAGCOMP |
                     VOTE_TDM_SPAWNMODE | VOTE_1V1_SPAWNMODE))
         tdm_settings_not_default = true;
 
@@ -257,6 +292,15 @@ void TDM_ApplyVote(void) {
         TDM_RandomizeTeams();
     }
 
+    if (vote.flags & VOTE_LAGCOMP) {
+        int lead = lagcomp_modes[vote.lagcomp].lead;
+        if (lead >= 0) {
+            gi.cvar_set("g_unlagged_lead", va("%d", lead));
+        }
+        gi.cvar_set("g_unlagged", vote.lagcomp == LAGCOMP_OFF ? "0" : "1");
+        gi.bprintf(PRINT_HIGH, "Lag compensation is now %s.\n", TDM_LagCompName(TDM_CurrentLagComp()));
+    }
+
     if (vote.flags & VOTE_ARMOR_TIMER) {
         sprintf(value, "%d", vote.armor_timer);
         g_armor_timer = gi.cvar_set("g_armor_timer", value);
@@ -355,8 +399,14 @@ void TDM_UpdateVoteConfigString(void) {
         }
 
         vote_time = FRAMES_TO_SECS(vote.end_frame - level.framenum);
-        sprintf(vote_string, "Vote: %s. Yes: %d (%d) No: %d [%02d]",
-                vote.vote_string, vote_yes, vote_total, vote_no, vote_time);
+        if (vote.flags == VOTE_LAGCOMP) {
+            // Keep the timer clear of the ammo display on a narrow HUD.
+            snprintf(vote_string, sizeof(vote_string), "Lag comp: %s  Yes %d/%d  No %d  [%02d]",
+                    TDM_LagCompName(vote.lagcomp), vote_yes, vote_total, vote_no, vote_time);
+        } else {
+            sprintf(vote_string, "Vote: %s. Yes: %d (%d) No: %d [%02d]",
+                    vote.vote_string, vote_yes, vote_total, vote_no, vote_time);
+        }
 
         if (strlen(vote_string) > 63) {
             sprintf(vote_string,
@@ -574,6 +624,13 @@ static void TDM_AnnounceVote(void) {
             strcat(what, ", ");
         }
         strcat(what, "shuffle team players");
+    }
+
+    if (vote.flags & VOTE_LAGCOMP) {
+        if (what[0]) {
+            strcat(what, ", ");
+        }
+        strcat(what, va("set lag compensation to %s", TDM_LagCompName(vote.lagcomp)));
     }
 
     if (vote.flags & VOTE_ARMOR_TIMER) {
@@ -2071,6 +2128,45 @@ qboolean TDM_VoteTimeoutLimit(edict_t *ent) {
     return true;
 }
 
+static qboolean TDM_VoteLagComp(edict_t *ent, lagcomp_mode_t mode) {
+    if (!g_unlagged || (!((int) g_vote_mask->value & VOTE_LAGCOMP) && !ent->client->pers.admin)) {
+        gi.cprintf(ent, PRINT_HIGH, "Lag compensation voting is disabled.\n");
+        return false;
+    }
+    if (vote.active) {
+        gi.cprintf(ent, PRINT_HIGH, "Another vote is already in progress.\n");
+        return false;
+    }
+    if (mode == TDM_CurrentLagComp()) {
+        gi.cprintf(ent, PRINT_HIGH, "Lag compensation is already %s.\n", TDM_LagCompName(mode));
+        return false;
+    }
+
+    vote.lagcomp = mode;
+    vote.flags |= VOTE_LAGCOMP;
+    return true;
+}
+
+static qboolean TDM_VoteLagCompCommand(edict_t *ent) {
+    if (gi.argc() == 3) {
+        const char *value = gi.argv(2);
+        // Preserve the original toggle binds. Only "0ms" means zero ping.
+        if (!strcmp(value, "0")) {
+            return TDM_VoteLagComp(ent, LAGCOMP_OFF);
+        }
+        if (!Q_stricmp(value, "on") || !strcmp(value, "1")) {
+            return TDM_VoteLagComp(ent, lagcomp_lead());
+        }
+        for (int i = LAGCOMP_OFF; i < LAGCOMP_CUSTOM; i++) {
+            if (!Q_stricmp(value, lagcomp_modes[i].token)) {
+                return TDM_VoteLagComp(ent, i);
+            }
+        }
+    }
+    gi.cprintf(ent, PRINT_HIGH, "Usage: vote lagcomp <off/full/0ms/10ms/20ms/on>\n");
+    return false;
+}
+
 /**
  * Vote command handler. Create new vote.
  */
@@ -2103,6 +2199,7 @@ void TDM_Vote_f(edict_t *ent) {
                     "  powerups <powerupmods> (eg: +invul, -quad)\n"
                     "  weapons <weaponmods> (eg: +all -bfg)\n"
                     "  gamemode <tdm/1v1/itdm>\n"
+                    "  lagcomp <off/full/0ms/10ms/20ms/on>\n"
                     "  tiemode <none/ot/sd>\n"
                     "  telemode <normal/nofreeze>\n"
                     "  switchmode <normal/fast/faster/insane/extreme>\n"
@@ -2201,6 +2298,8 @@ void TDM_Vote_f(edict_t *ent) {
         started_new_vote = TDM_VotePowerups(ent);
     } else if (!Q_stricmp(cmd, "gamemode") || !Q_stricmp(cmd, "mode")) {
         started_new_vote = TDM_VoteGameMode(ent);
+    } else if (!Q_stricmp(cmd, "lagcomp")) {
+        started_new_vote = TDM_VoteLagCompCommand(ent);
     } else if (!Q_stricmp(cmd, "tiemode")) {
         started_new_vote = TDM_VoteTieMode(ent);
     } else if (!Q_stricmp(cmd, "telemode")) {
@@ -2391,6 +2490,12 @@ void TDM_VoteMenuApply(edict_t *ent) {
         }
 
         vote.flags |= VOTE_POWERUPS;
+        newvote = true;
+    }
+
+    // An untouched menu may predate another vote or an admin change.
+    const vote_menu_t *values = &ent->client->pers.votemenu_values;
+    if (values->lagcomp != values->initial_lagcomp && TDM_VoteLagComp(ent, values->lagcomp)) {
         newvote = true;
     }
 

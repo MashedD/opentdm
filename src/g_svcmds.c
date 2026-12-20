@@ -294,7 +294,9 @@ void ServerCommand(void) {
 
     cmd = gi.argv(1);
 
-    if (Q_stricmp(cmd, "itemlist") == 0) {
+    if (Q_stricmp(cmd, "version") == 0) {
+        UL_PrintVersion(NULL);
+    } else if (Q_stricmp(cmd, "itemlist") == 0) {
         Svcmd_Itemlist_f();
     } else if (Q_stricmp(cmd, "addip") == 0) {
         SVCmd_AddIP_f(NULL, gi.argv(2), atoi(gi.argv(3)));
