@@ -6,6 +6,10 @@
 # Without libcurl:             make USE_CURL=0
 # Show full commands:          make V=1
 #
+# Archive with config/:        make release
+# Oldest usable glibc:         make check-glibc
+#
+# Sources live in src/, objects go to build/ and the library to this directory.
 # See ./build.sh for a wrapper that also builds libcurl for Windows.
 
 ifdef CONFIG_FILE
@@ -22,6 +26,7 @@ ifeq ($(origin CC),default)
 endif
 WINDRES ?= $(CROSS)windres
 STRIP ?= $(CROSS)strip
+OBJDUMP ?= $(CROSS)objdump
 PKG_CONFIG ?= pkg-config
 RM ?= rm -f
 
@@ -80,6 +85,7 @@ ifeq ($(USE_CURL),1)
     LIBS += $(CURL_LIBS)
 endif
 
+SRCDIR := src
 SRCS := g_chase.c g_cmds.c g_combat.c g_func.c g_items.c g_main.c g_misc.c \
     g_net.c g_phys.c g_save.c g_spawn.c g_svcmds.c g_target.c g_tdm_client.c \
     g_tdm_cmds.c g_tdm_core.c g_tdm_curl.c g_tdm_macros.c g_tdm_stats.c \
@@ -114,7 +120,7 @@ else
     E := @echo
 endif
 
-.PHONY: all default clean strip
+.PHONY: all default clean strip check-glibc release
 
 default: all
 all: $(TARGET)
@@ -124,11 +130,11 @@ all: $(TARGET)
 $(BUILDDIR):
 	$(Q)mkdir -p $@
 
-$(BUILDDIR)/%.o: %.c | $(BUILDDIR)
+$(BUILDDIR)/%.o: $(SRCDIR)/%.c | $(BUILDDIR)
 	$(E) [CC] $<
 	$(Q)$(CC) -c $(CPPFLAGS) $(CFLAGS) -o $@ $<
 
-$(BUILDDIR)/%.o: %.rc | $(BUILDDIR)
+$(BUILDDIR)/%.o: $(SRCDIR)/%.rc | $(BUILDDIR)
 	$(E) [RC] $<
 	$(Q)$(WINDRES) $(RCFLAGS) -o $@ $<
 
@@ -138,8 +144,56 @@ $(TARGET): $(OBJS)
 
 clean:
 	$(E) [CLEAN] $(TARGET)
-	$(Q)$(RM) -r $(BUILDDIR) $(TARGET)
+	$(Q)$(RM) -r $(BUILDDIR) $(RELEASEDIR) $(TARGET)
 
 strip: $(TARGET)
 	$(E) [STRIP] $(TARGET)
 	$(Q)$(STRIP) $(TARGET)
+
+# A distributable archive: the built library plus every file in config/. Goes
+# in release-<cpu>/, and "make clean" removes it with the
+# rest. .tar.gz everywhere except the Windows cross-build, which gets .zip.
+#
+# The files are staged in a directory named after the release and packed from
+# there, so the archive unpacks into one directory instead of over whatever
+# the user happens to be standing in. OpenTDM reads its .cfg files from the
+# game directory itself, not a config/ subdirectory, so everything sits side
+# by side ready to be copied across.
+#
+# The library is NOT stripped. Run "make strip" first for a smaller archive.
+RELEASEDIR ?= release-$(CPU)
+RELEASENAME := opentdm-$(VER)-$(CPU)
+RELEASESTAGE := $(RELEASEDIR)/$(RELEASENAME)
+CONFIGS := $(wildcard config/*)
+
+ifdef CONFIG_WINDOWS
+    RELEASEARCHIVE := $(RELEASEDIR)/$(RELEASENAME).zip
+else
+    RELEASEARCHIVE := $(RELEASEDIR)/$(RELEASENAME).tar.gz
+endif
+
+release: $(RELEASEARCHIVE)
+
+$(RELEASEARCHIVE): $(TARGET) $(CONFIGS)
+	$(E) [STAGE] $(RELEASESTAGE)
+	$(Q)$(RM) -r $(RELEASESTAGE)
+	$(Q)mkdir -p $(RELEASESTAGE)
+	$(Q)cp $(TARGET) $(RELEASESTAGE)/
+	$(Q)cp $(CONFIGS) $(RELEASESTAGE)/
+	$(E) [PACK] $@
+	$(Q)$(RM) $@
+ifdef CONFIG_WINDOWS
+	$(Q)cd $(RELEASEDIR) && zip -q -r $(RELEASENAME).zip $(RELEASENAME)
+else
+	$(Q)tar -czf $@ -C $(RELEASEDIR) $(RELEASENAME)
+endif
+	$(Q)$(RM) -r $(RELEASESTAGE)
+
+# Show the oldest glibc the library will load on, and the symbols that need
+# it. A library only runs on the glibc it was built against or newer, so a
+# build machine with a newer glibc can raise this without any code change.
+check-glibc: $(TARGET)
+	$(Q)v=$$($(OBJDUMP) -T $< | grep -o 'GLIBC_[0-9][0-9.]*' | sort -u -V | tail -n 1); \
+	if [ -z "$$v" ]; then echo "$< doesn't link against glibc"; exit 0; fi; \
+	echo "$< needs glibc $${v#GLIBC_} or newer, for:"; \
+	$(OBJDUMP) -T $< | grep "($$v)" | awk '{print "    " $$NF}' | sort -u

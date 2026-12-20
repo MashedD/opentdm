@@ -6,6 +6,20 @@ All notable changes to this fork are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Merged `upstream/dev` up to 2026-12-16. Sources moved to `src/`.
+- Match recordings (`.mvd2`) stop when a match restarts, and a new one starts.
+
+### Added
+
+- `config/server.cfg` with every server setting at its default, and an example
+  `config/smartmap.cfg`.
+- `make release` packs the library with `config/`, and `make check-glibc` shows
+  the oldest glibc that can load it.
+- Match stats include each player's ping, and statsrv supports several named
+  tokens.
+
 ## [1.3.0] - 2026-11-29
 
 ### Added
