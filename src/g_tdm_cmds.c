@@ -152,9 +152,11 @@ void TDM_Commands_f(edict_t *ent) {
             "powerups       Show powerups settings\n"
             "obsmode        Show obsmode settins\n"
             "weaponhud      Toggle the weapon hud\n"
+            "lagstats       Show your lag compensation\n"
             "autoscreenshot Toggle automatic screenshots\n"
-            "autorecord     Toggle automatic demo recording\n"
-            "\n"
+            "autorecord     Toggle automatic demo recording\n");
+    // The server drops a print of 1024 characters or more.
+    gi.cprintf(ent, PRINT_HIGH, "\n"
             "Team Captains\n"
             "-------------\n"
             "time           Call timeout\n"

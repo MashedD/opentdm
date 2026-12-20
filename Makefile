@@ -86,10 +86,11 @@ ifeq ($(USE_CURL),1)
 endif
 
 SRCDIR := src
-SRCS := g_chase.c g_cmds.c g_combat.c g_func.c g_items.c g_main.c g_misc.c \
-    g_net.c g_phys.c g_save.c g_spawn.c g_svcmds.c g_target.c g_tdm_client.c \
+SRCS := g_chase.c g_cmds.c g_combat.c g_func.c g_history.c g_items.c g_main.c \
+    g_misc.c g_net.c g_phys.c g_save.c g_spawn.c g_svcmds.c g_target.c g_tdm_client.c \
     g_tdm_cmds.c g_tdm_core.c g_tdm_curl.c g_tdm_macros.c g_tdm_stats.c \
-    g_tdm_vote.c g_tdm_votemenu.c g_trigger.c g_utils.c g_weapon.c md5.c mt19937.c \
+    g_tdm_vote.c g_tdm_votemenu.c g_trigger.c g_unlagged.c \
+    g_utils.c g_weapon.c md5.c mt19937.c \
     p_client.c p_hud.c p_menu.c p_view.c p_weapon.c q_shared.c
 
 ifdef CONFIG_WINDOWS
@@ -120,7 +121,7 @@ else
     E := @echo
 endif
 
-.PHONY: all default clean strip check-glibc release
+.PHONY: all default clean strip test check-glibc release
 
 default: all
 all: $(TARGET)
@@ -141,6 +142,17 @@ $(BUILDDIR)/%.o: $(SRCDIR)/%.rc | $(BUILDDIR)
 $(TARGET): $(OBJS)
 	$(E) [LD] $@
 	$(Q)$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
+
+# Checks of the shot clock and the snapshot history, without a server.
+TESTS := $(BUILDDIR)/tests/history $(BUILDDIR)/tests/highping
+
+$(BUILDDIR)/tests/%: tests/%.c $(BUILDDIR)/g_history.o
+	$(Q)mkdir -p $(@D)
+	$(E) [CC] $<
+	$(Q)$(CC) $(filter-out -MMD -MP,$(CPPFLAGS)) -I$(SRCDIR) $(CFLAGS) -o $@ $^ -lm
+
+test: $(TESTS)
+	$(Q)set -e; for t in $(TESTS); do echo "[TEST] $$t"; $$t; done
 
 clean:
 	$(E) [CLEAN] $(TARGET)

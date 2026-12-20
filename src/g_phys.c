@@ -292,7 +292,7 @@ trace_t SV_PushEntity(edict_t *ent, vec3_t push) {
         mask = MASK_SOLID;
     }
 
-    trace = gi.trace(start, ent->mins, ent->maxs, end, ent, mask);
+    trace = UL_Fly(ent, start, end, mask);
     VectorCopy(trace.endpos, ent->s.origin);
     gi.linkentity(ent);
 

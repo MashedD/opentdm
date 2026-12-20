@@ -1155,6 +1155,10 @@ void ClientCommand(edict_t *ent) {
         Cmd_PlayerList_f(ent);
         return;
     }
+    if (Q_stricmp(cmd, "lagstats") == 0) {
+        UL_LagStats(ent);
+        return;
+    }
     if (Q_stricmp(cmd, "reconnect6") == 0) {
         Cmd_Reconnect_IPv6_f(ent);
         return;

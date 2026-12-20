@@ -87,6 +87,7 @@ cvar_t *g_match_time;
 cvar_t *g_match_countdown;
 cvar_t *g_vote_time;
 cvar_t *g_vote_mask;
+const cvar_t *g_unlagged;
 cvar_t *g_vote_attention;
 cvar_t *g_vote_attention_sound;
 cvar_t *g_ready_attention;
@@ -493,6 +494,7 @@ void G_RunFrame(void) {
     TDM_UpdateConfigStrings(false);
     TDM_CheckTimes();
     ClientEndServerFrames();    // build the playerstate_t for all players
+    UL_RecordFrame();
     level.realframenum++;
 
     if (tdm_match_status != MM_TIMEOUT) {

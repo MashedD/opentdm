@@ -45,6 +45,8 @@ static const pmenu_t votemenu[] =
     { "ENTER select, ESC exit",	PMENU_ALIGN_CENTER, NULL, NULL },
 };
 
+static void VoteMenuLagComp(edict_t *ent);
+
 /**
  * Update selected lines in votemenu for client
  */
@@ -164,6 +166,20 @@ void VoteMenuUpdate(edict_t *ent, unsigned flags) {
             ent->client->pers.votemenu[9].text =
                     ent->client->pers.votemenu_values.string_bfg;
             ent->client->pers.votemenu[9].SelectFunc = VoteMenuBFG;
+        }
+    }
+
+    if (flags & VOTE_MENU_LAGCOMP) {
+        pmenu_t *row = &ent->client->pers.votemenu[10];
+        if (!g_unlagged || !((int) g_vote_mask->value & VOTE_LAGCOMP)) {
+            row->text = "Lag compensation: locked";
+            row->SelectFunc = NULL;
+        } else {
+            vote_menu_t *values = &ent->client->pers.votemenu_values;
+            snprintf(values->string_lagcomp, sizeof(values->string_lagcomp),
+                    "Lag compensation: %s", TDM_LagCompName(values->lagcomp));
+            row->text = values->string_lagcomp;
+            row->SelectFunc = VoteMenuLagComp;
         }
     }
 
@@ -404,6 +420,16 @@ void VoteMenuBFG(edict_t *ent) {
     gi.unicast(ent, true);
 }
 
+static void VoteMenuLagComp(edict_t *ent) {
+    vote_menu_t *values = &ent->client->pers.votemenu_values;
+    // Let an operator's custom value cycle back to the untouched state.
+    int count = LAGCOMP_CUSTOM + (values->initial_lagcomp == LAGCOMP_CUSTOM);
+    values->lagcomp = (values->lagcomp + (values->decrease ? count - 1 : 1)) % count;
+    VoteMenuUpdate(ent, VOTE_MENU_LAGCOMP);
+    PMenu_Update(ent);
+    gi.unicast(ent, true);
+}
+
 /**
  * Vote menu kick change handler
  */
@@ -526,6 +552,8 @@ void OpenVoteMenu(edict_t *ent) {
 
     // initialize all current settings
     ent->client->pers.votemenu_values.gamemode = (int) g_gamemode->value;
+    vote_menu_t *values = &ent->client->pers.votemenu_values;
+    values->initial_lagcomp = values->lagcomp = TDM_CurrentLagComp();
 
     // if we don't use maplist we cannot tell what maps are allowed :(
     if (!g_maplistfile || !g_maplistfile->string[0]) {

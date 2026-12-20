@@ -13,6 +13,8 @@ and adds the changes below. Prebuilt game libraries for Linux and Windows are on
 - Re-release hit markers for clients that announce `cl_hit_markers` in their userinfo, such as
   the MashedD Q2PRO fork; other clients are never sent them, and `g_hit_sound` can play a sound
   to them instead.
+- Optional server-side lag compensation for hitscan weapons, see
+  [Lag compensation](#lag-compensation). Off by default.
 - Builds with current compilers on Linux, and cross-compiles the Windows DLLs with MinGW-w64.
 - No prebuilt libraries in the repository: Linux links the system libcurl, and the Windows
   DLLs link a static libcurl built from source that uses Windows' own TLS (Schannel).
@@ -64,6 +66,8 @@ builds libcurl into `.deps/`, which takes a minute or two; later builds reuse it
 `make` can also be called directly. `make USE_CURL=0` builds without libcurl (no remote
 configs, player config downloads or stats sending), and `make V=1` shows the compiler commands.
 
+`make test` checks the timing code of the lag compensation.
+
 ## Releases
 
 1. Add the changes under a new `## [x.y.z] - YYYY-MM-DD` heading in `CHANGELOG.md` and
@@ -92,6 +96,8 @@ from `CHANGELOG.md`. A tag such as `v1.0.0-rc.1` makes a pre-release.
 `talk` Send a message to a specific player
 
 `details/players/playerlist` Show current players and their IDs
+
+`lagstats` Show whether lag compensation is on, how steady your connection is and how to aim
 
 `vote` Propose changes for players to vote on
 
@@ -473,7 +479,7 @@ Value | Description
 8 | weapons
 16 | powerups
 32 | gamemode
-64 | *unused*
+64 | lag compensation
 128 | teleport mode
 256 | tiemode
 512 | weapon switch mode
@@ -555,6 +561,45 @@ Value | Description
 `g_aimfix <0/1>` Aim shots at the point under the crosshair. Shots normally leave the weapon's offset from the eye and fly parallel to the view, so they can miss what the crosshair is on, mostly up close. With this on, they are aimed from the weapon to where the crosshair points, *default: 0*
 
 `g_hit_sound <string>` Sound played to a player who hits someone, for clients without re-release hit markers, such as older Q2PRO and R1Q2, for example `misc/talk1.wav`. Clients whose userinfo has `cl_hit_markers` above 0 get the hit marker instead. Empty turns it off, *default: ""*
+
+## Lag compensation
+
+With `g_unlagged 1` the server tests rail, machinegun, chaingun and shotgun hits against where
+the other players were on the shooter's screen, instead of where they are when the shot arrives.
+Everyone then aims as they would at the same low ping in the original game, 10 ms by default.
+Players need no special client. The network protocol is unchanged.
+
+It needs:
+
+- a Q2PRO server with the `Q2C_RECONCILE_V1` extension, such as the
+  [MashedD fork](https://github.com/MashedD/q2pro) after 1.13.0. Other servers play as before.
+- `sv_fps 10`. At any other rate it turns itself off.
+- if q2admin is in between, a version that passes on `GetGameAPIEx`, such as the
+  [MashedD fork](https://github.com/MashedD/q2admin).
+
+`sv version` in the server console shows the active rule, and the console says at startup when
+something above is missing. While it is on, the scoreboard shows the rule too.
+
+The price is that a player can be hit shortly after they reached cover on their own screen.
+`g_unlagged_cover` limits that.
+
+`g_unlagged <0/1>` Lag compensation, *default: 0*
+
+`g_unlagged_lead <ms>` How far ahead of a moving player to aim. 100 is like a ping of 0 ms in the original game, 110 like 10 ms, and 0 hits exactly what is on the screen, *default: 110*
+
+`g_unlagged_cover <ms>` Don't hit players whom the walls of the map have hidden completely from the shooter for longer than this. 0 turns the check off, *default: 35*
+
+`g_unlagged_chaingun <0/1>` Use a separate, experimental rule (V5) for the chaingun that also accounts for its wait for the next tick. Needs a lead of 100 or more, *default: 0*
+
+`g_unlagged_projectiles <ms>` Experimental: launch rockets, grenades, blaster bolts and the BFG up to this much earlier, so that they catch up with what the shooter saw. 0 turns it off, *default: 0*
+
+During warmup, players can vote with `vote lagcomp <off/full/0ms/10ms/20ms/on>` or in the vote
+menu, if `g_vote_mask` allows it (64). The settings return to the server's own after the match,
+like other votes.
+
+The code comes from [q2server-experimental](https://github.com/dropslugs-com/q2server-experimental)
+0.1.0, which explains [how it works](https://github.com/dropslugs-com/q2server-experimental/blob/main/docs/lagcomp.md).
+Its match recorder (`sv stats`) is not included, and its defaults differ from the ones here.
 
 ## Client CVARs
 
