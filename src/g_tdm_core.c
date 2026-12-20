@@ -441,11 +441,26 @@ void TDM_BeginMatch(void) {
 }
 
 /**
+ * X position that centers text on the 36-character-wide scoreboard. Text too
+ * wide to center starts at the left margin instead of off the left edge.
+ */
+static int TDM_ScoreBoardCenterX(const char *text) {
+    int pad = 36 - (int) strlen(text);
+
+    if (pad < 0) {
+        pad = 0;
+    }
+    return (pad / 2) * 8 + 8;
+}
+
+/**
  * Display TDM scoreboard. Must be unicast or multicast after calling this
  * function.
  */
 char* TDM_ScoreBoardString(edict_t *ent) {
     char entry[1024];
+    // team/map header lines, small enough that gcc can see they fit in string
+    char header[128];
     static char string[1024];
     int len;
     int i, j, k;
@@ -593,21 +608,23 @@ char* TDM_ScoreBoardString(edict_t *ent) {
         // print more info into old scoreboard
         // ent is NULL only when we request the scoreboard for preserving
         if (!ent) {
-            sprintf(entry, "oldscoreboard: %s", level.mapname);
+            snprintf(header, sizeof(header), "oldscoreboard: %s", level.mapname);
             sprintf(string + strlen(string), "xv %d yv 24 string2 \"%s\" ",
-                    (int) ((36 - strlen(entry)) / 2) * 8 + 8, entry);
+                    TDM_ScoreBoardCenterX(header), header);
         }
 
         // headers
-        sprintf(entry, "%s:%.f(%s)", teaminfo[firstteam].name,
-                averageping[firstteam - 1], teaminfo[firstteam].skin);
+        snprintf(header, sizeof(header), "%.*s:%.f(%.*s)",
+                MAX_TEAMNAME_LENGTH - 1, teaminfo[firstteam].name, averageping[firstteam - 1],
+                MAX_TEAMSKIN_LENGTH - 1, teaminfo[firstteam].skin);
         sprintf(string + strlen(string), "xv %d yv 40 string \"%s\" ",
-                (int) ((36 - strlen(entry)) / 2) * 8 + 8, entry);
+                TDM_ScoreBoardCenterX(header), header);
 
-        sprintf(entry, "%s:%.f(%s)", teaminfo[secondteam].name,
-                averageping[secondteam - 1], teaminfo[secondteam].skin);
+        snprintf(header, sizeof(header), "%.*s:%.f(%.*s)",
+                MAX_TEAMNAME_LENGTH - 1, teaminfo[secondteam].name, averageping[secondteam - 1],
+                MAX_TEAMSKIN_LENGTH - 1, teaminfo[secondteam].skin);
         sprintf(string + strlen(string), "xv %d yv %d string \"%s\" ",
-                (int) ((36 - strlen(entry)) / 2) * 8 + 8, offset + 40, entry);
+                TDM_ScoreBoardCenterX(header), offset + 40, header);
 
         sprintf(string + strlen(string),
                 "xv 8 yv 48 string2 \" Name            Frags Dths Net Ping\" ");
@@ -773,23 +790,25 @@ char* TDM_ScoreBoardString(edict_t *ent) {
 
         // headers
         if (total[firstteam - 1] > 0) {
-            sprintf(entry, "%s:%.f(%s)", teaminfo[firstteam].name,
-                    averageping[firstteam - 1], teaminfo[firstteam].skin);
+            snprintf(header, sizeof(header), "%.*s:%.f(%.*s)",
+                    MAX_TEAMNAME_LENGTH - 1, teaminfo[firstteam].name, averageping[firstteam - 1],
+                    MAX_TEAMSKIN_LENGTH - 1, teaminfo[firstteam].skin);
             sprintf(string + strlen(string),
                     "xv %d yv 40 string \"%s\" "
                     // draw name on X=0 later, so we don't have to set it for all the players below
                             "xv 264 yv 48 string2 \"Ping\" xv 8 string2 \" Name\" ",
-                    (int) ((36 - strlen(entry)) / 2) * 8 + 8, entry);
+                    TDM_ScoreBoardCenterX(header), header);
         }
         if (total[secondteam - 1] > 0) {
-            sprintf(entry, "%s:%.f(%s)", teaminfo[secondteam].name,
-                    averageping[secondteam - 1], teaminfo[secondteam].skin);
+            snprintf(header, sizeof(header), "%.*s:%.f(%.*s)",
+                    MAX_TEAMNAME_LENGTH - 1, teaminfo[secondteam].name, averageping[secondteam - 1],
+                    MAX_TEAMSKIN_LENGTH - 1, teaminfo[secondteam].skin);
             sprintf(string + strlen(string),
                     "xv %d yv %d string \"%s\" "
                     // draw name on X=0 later, so we don't have to set it for all the players below
                             "xv 264 yv %d string2 \"Ping\" xv 8 string2 \" Name\" ",
-                    (int) ((36 - strlen(entry)) / 2) * 8 + 8, offset + 40,
-                    entry, offset + 48);
+                    TDM_ScoreBoardCenterX(header), offset + 40,
+                    header, offset + 48);
         }
 
         len = strlen(string);
@@ -1993,17 +2012,14 @@ void TDM_SetupSounds(void) {
 void CountPlayers(void) {
     edict_t *ent;
     int i;
-    int total;
 
     for (i = 0; i < MAX_TEAMS; i++) {
         teaminfo[i].players = 0;
     }
-    total = 0;
     FOREACH_CLIENT(ent) {
         if (ent->inuse) {
             if (!ent->client->pers.mvdclient) {
                 teaminfo[ent->client->pers.team].players++;
-                total++;
             }
         }
     }
@@ -2521,7 +2537,7 @@ void TDM_MapChanged(void) {
  */
 void TDM_RecordMVD(void) {
     if (game.mvd.recording) {
-        return;
+        TDM_StopMVD();
     }
 
     if (MVD_CAPABLE && g_record_mvd->value && !game.mvd.recording) {
@@ -3093,10 +3109,8 @@ qboolean TDM_ProcessText(char *buff, int len,
         qboolean (*func)(char*, int, void*), void *param) {
     char line[256];
     char *q;
-    char *ptr;
     int line_number;
 
-    ptr = buff;
     q = buff;
 
     line_number = 1;
@@ -3486,7 +3500,7 @@ void TDM_LoadSmartMapLists(void) {
         return;
     }
 
-    for (int i = 0;; i++) {
+    for (;;) {
         ret = fgets(entry, sizeof(entry), fp);
         if (ret == NULL) {
             break;

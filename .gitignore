@@ -1,9 +1,11 @@
-/*.d
-/*.o
 /game*.so
 /game*.dll
+/release-*/
 /tags
 /TAGS
 /build/
 /.deps/
 /dist/
+/.settings/*
+/.cproject
+/.project
